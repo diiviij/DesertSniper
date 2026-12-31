@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desert Sniper</title>
+<meta name="claude:search" content="A playable 2D side-view military sniper game set in the desert. The player moves along a ridge, takes cover, scopes in and clears ten missions that get harder, from a firing range to a gunship battle at sunset. Painted dunes, sandstorms, night vision and synthesised sound. Also described as a sniper shooter, scope game or browser action game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17120d">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=Saira:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Battlefield"></canvas>
+<div id="damage" aria-hidden="true"></div>
+
+<section id="hud" class="hidden" aria-label="Mission display">
+  <div class="tl">
+    <ul id="objectives"></ul>
+    <div id="status"><i></i><span>Undetected</span></div>
+  </div>
+  <canvas id="strip" width="720" height="76" aria-label="Tactical map. Click to look there."></canvas>
+  <div class="tr">
+    <div class="score"><b id="score">0</b><span id="accuracy">Accuracy 100%</span></div>
+    <button id="btnPause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  </div>
+  <div class="bl">
+    <svg id="stance" viewBox="0 0 48 48" aria-hidden="true"><path/></svg>
+    <div class="vital"><div class="row"><span id="stanceText">Standing</span><b id="hpText">100</b></div><div class="bar"><i id="hpBar"></i></div></div>
+  </div>
+  <div class="br"><div id="rounds" aria-hidden="true"></div><div class="ammo"><b id="mag">5</b><span id="reserve">15</span></div><em id="ammoNote"></em></div>
+  <div id="timer" class="hidden"></div>
+  <div id="warn" class="hidden" role="alert"></div>
+  <div id="radio" class="hidden" aria-live="polite"><b>Overwatch</b><p></p></div>
+  <div id="coach" class="hidden" aria-live="polite"></div>
+</section>
+
+<section id="touch" class="hidden" aria-label="Touch controls">
+  <div class="pad left">
+    <button data-hold="left" aria-label="Move left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8z"/></svg></button>
+    <button data-hold="right" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8z"/></svg></button>
+    <button data-hold="breath" class="steady" aria-label="Hold breath">Steady</button>
+    <button data-tap="crouch" aria-label="Kneel or stand">Kneel</button>
+  </div>
+  <div class="pad right">
+    <button data-tap="nvg" class="nvg" aria-label="Night vision">NV</button>
+    <button data-tap="zoom" class="zoom" aria-label="Change zoom">Zoom</button>
+    <button data-tap="reload" aria-label="Reload">Reload</button>
+    <button data-tap="scope" class="scope" aria-label="Scope"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm-1-4h2v7h-2zm0 15h2v7h-2zM1 11h7v2H1zm15 0h7v2h-7z"/></svg></button>
+    <button data-tap="fire" class="fire" aria-label="Fire">Fire</button>
+  </div>
+</section>
+
+<main id="screens">
+  <section id="menu" class="screen">
+    <div class="menu">
+      <h1>Desert Sniper</h1>
+      <p class="lead">Ten missions. One rifle. Every round counts.</p>
+      <nav>
+        <button class="primary" data-go="start"><b>Start game</b><span id="startSub"></span></button>
+        <button data-go="levels">Mission select</button>
+        <button data-go="settings">Settings</button>
+        <button data-go="help">Controls and tactics</button>
+      </nav>
+    </div>
+    <dl id="career"></dl>
+  </section>
+
+  <section id="levels" class="screen sheet hidden">
+    <header><button class="back" data-go="menu">Back</button><h2>Mission select</h2><p id="levelsSum"></p></header>
+    <div id="grid"></div>
+  </section>
+
+  <section id="brief" class="screen sheet hidden">
+    <header><button class="back" data-go="levels">Back</button><h2 id="bName"></h2><p id="bPlace"></p></header>
+    <div class="brief">
+      <div class="art"><canvas id="bArt" width="900" height="420"></canvas><dl id="bStats"></dl></div>
+      <div class="text"><p id="bText"></p><h3>Objectives</h3><ol id="bObjs"></ol><h3>Stars</h3><ul id="bStars"></ul><p id="bNote"></p><button class="primary" id="deploy">Deploy</button></div>
+    </div>
+  </section>
+
+  <section id="settings" class="screen sheet hidden">
+    <header><button class="back" data-go="close">Back</button><h2>Settings</h2></header>
+    <form id="form" autocomplete="off">
+      <label>Sound effects <input type="range" id="sSfx" min="0" max="100"><output></output></label>
+      <label>Music <input type="range" id="sMusic" min="0" max="100"><output></output></label>
+      <label class="check"><input type="checkbox" id="sMute"><span>Mute everything</span></label>
+      <label>Aim sensitivity <input type="range" id="sSens" min="40" max="220"><output></output></label>
+      <label>Scope button <select id="sHold"><option value="toggle">Press to scope, press again to leave</option><option value="hold">Hold to scope</option></select></label>
+      <label>Impact marker in scope <select id="sHoldover"><option value="training">First two missions</option><option value="always">Always on</option><option value="off">Off</option></select></label>
+      <label class="check"><input type="checkbox" id="sCine"><span>Bullet camera on decisive shots</span></label>
+      <label class="check"><input type="checkbox" id="sShake"><span>Camera shake</span></label>
+      <div class="danger"><button type="button" id="reset">Reset progress</button><span id="resetNote"></span></div>
+    </form>
+  </section>
+
+  <section id="help" class="screen sheet hidden">
+    <header><button class="back" data-go="close">Back</button><h2>Controls and tactics</h2></header>
+    <div class="help">
+      <dl id="keys"></dl>
+      <div class="tips">
+        <h3>Take cover</h3><p>Kneel behind sandbags. Without the scope you are fully hidden. Scoping in raises your head just enough to shoot.</p>
+        <h3>Compensate</h3><p>The rifle is zeroed at 300 metres. Closer rounds land slightly high and farther rounds drop. The arrow in the scope shows which way the wind pushes.</p>
+        <h3>Stay unseen</h3><p>A ring fills above anyone who is noticing you. Standing, moving and firing all fill it faster. An alarm wakes the whole area.</p>
+        <h3>Pick your shot</h3><p>Headshots drop anyone, including armoured guards, and score double. Fuel drums clear everyone nearby.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" class="screen dialog hidden" role="dialog" aria-label="Paused">
+    <div class="box"><h2>Paused</h2><p id="pName"></p><nav><button class="primary" data-go="resume">Resume</button><button data-go="restart">Restart mission</button><button data-go="settings">Settings</button><button data-go="help">Controls and tactics</button><button data-go="quit">Leave mission</button></nav></div>
+  </section>
+
+  <section id="result" class="screen dialog hidden" role="dialog" aria-label="Mission result">
+    <div class="box wide"><h2 id="rTitle"></h2><p id="rSub"></p><div id="rStars"></div><div class="cols"><dl id="rRows"></dl><dl id="rStats"></dl></div><p id="rTotal"></p><nav class="row" id="rNav"></nav></div>
+  </section>
+
+  <section id="finale" class="screen sheet hidden">
+    <div class="finale"><h2>Campaign complete</h2><p>The valley is quiet. Ten missions, one rifle, and nobody left who can say where the shots came from.</p><p id="fRank"></p><dl id="fStats"></dl><nav class="row"><button class="primary" data-go="levels">Replay missions for more stars</button><button data-go="menu">Main menu</button></nav></div>
+  </section>
+
+  <section id="load" class="screen loading"><p>Preparing the battlefield</p></section>
+</main>
+
+<script src="js/core.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/mission.js"></script>
+<script src="js/art.js"></script>
+<script src="js/props.js"></script>
+<script src="js/soldier.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/save.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
